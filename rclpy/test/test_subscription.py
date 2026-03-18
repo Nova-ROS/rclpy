@@ -246,6 +246,54 @@ def test_subscription_get_content_filter(test_node) -> None:
     sub.destroy()
 
 
+def test_subscription_publisher_gid_in_message_info(test_node) -> None:
+    """Test that publisher_gid is present in message info when taking messages."""
+    topic_name = '/test_publisher_gid_topic'
+
+    received_msg_info = []
+
+    def sub_callback(msg, msg_info):
+        received_msg_info.append(msg_info)
+
+    pub = test_node.create_publisher(BasicTypes, topic_name, 10)
+    sub = test_node.create_subscription(
+        msg_type=BasicTypes,
+        topic=topic_name,
+        callback=sub_callback)
+
+    # Publish a message
+    msg = BasicTypes()
+    msg.int32_value = 42
+    pub.publish(msg)
+
+    # Spin to receive the message
+    end_time = time.time() + 5.0
+    while time.time() < end_time and len(received_msg_info) == 0:
+        rclpy.spin_once(test_node, timeout_sec=0.1)
+
+    assert len(received_msg_info) == 1, 'Did not receive message within timeout'
+
+    msg_info = received_msg_info[0]
+
+    # Check that publisher_gid exists in message info
+    assert 'publisher_gid' in msg_info, 'publisher_gid not found in message info'
+
+    # Check that publisher_gid is a list
+    publisher_gid = msg_info['publisher_gid']
+    assert isinstance(publisher_gid, list), 'publisher_gid should be a list'
+
+    # Check that publisher_gid has 16 bytes (RMW_GID_STORAGE_SIZE)
+    assert len(publisher_gid) == 16, f'publisher_gid should have 16 bytes, got {len(publisher_gid)}'
+
+    # Check that all elements are integers
+    for byte in publisher_gid:
+        assert isinstance(byte, int), f'publisher_gid byte should be int, got {type(byte)}'
+        assert 0 <= byte <= 255, f'publisher_gid byte should be 0-255, got {byte}'
+
+    pub.destroy()
+    sub.destroy()
+
+
 def test_subscription_content_filter_effect(test_node) -> None:
 
     if rclpy.get_rmw_implementation_identifier() != 'rmw_fastrtps_cpp' and \

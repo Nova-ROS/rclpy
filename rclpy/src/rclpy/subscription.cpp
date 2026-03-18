@@ -178,12 +178,17 @@ Subscription::take_message(py::object pymsg_type, bool raw)
   if (message_info.reception_sequence_number != RMW_MESSAGE_INFO_SEQUENCE_NUMBER_UNSUPPORTED) {
     rec_seq_number = py::int_(message_info.reception_sequence_number);
   }
+  py::list py_publisher_gid = py::list(RMW_GID_STORAGE_SIZE);
+  for (size_t i = 0; i < RMW_GID_STORAGE_SIZE; i++) {
+    py_publisher_gid[i] = py::int_(message_info.publisher_gid.data[i]);
+  }
   return py::make_tuple(
     pytaken_msg, py::dict(
       "source_timestamp"_a = message_info.source_timestamp,
       "received_timestamp"_a = message_info.received_timestamp,
       "publication_sequence_number"_a = pub_seq_number,
-      "reception_sequence_number"_a = rec_seq_number));
+      "reception_sequence_number"_a = rec_seq_number,
+      "publisher_gid"_a = py_publisher_gid));
 }
 
 const char *
